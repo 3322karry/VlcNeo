@@ -1,0 +1,18 @@
+{
+  "profiles": {
+    "VlcNeo": {
+      "commandName": "Project",
+      "executablePath": "$(TargetDir)\\VlcNeo.exe",
+      "workingDirectory": "$(TargetDir)",
+      "nativeDebugging": false,
+      "hotReloadEnabled": false
+    },
+    "VlcNeo (Native Debug)": {
+      "commandName": "Project",
+      "executablePath": "$(TargetDir)\\VlcNeo.exe",
+      "workingDirectory": "$(TargetDir)",
+      "nativeDebugging": true,
+      "hotReloadEnabled": false
+    }
+  }
+}

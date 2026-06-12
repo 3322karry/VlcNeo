@@ -1,0 +1,217 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="VlcNeo.Views.MainPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vlc="using:LibVLCSharp.Platforms.Windows"
+    mc:Ignorable="d"
+    AllowDrop="True"
+    Drop="Page_Drop"
+    DragOver="Page_DragOver"
+    Background="Black">
+
+    <Grid x:Name="RootGrid">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- ═══ Video view ═══ -->
+        <!-- TEMP: Commented out to diagnose XamlCompiler crash
+        <vlc:VideoView x:Name="VideoView" Grid.Row="0"
+                       MediaPlayer="{x:Bind ViewModel.MediaPlayer}"
+                       HorizontalAlignment="Stretch"
+                       VerticalAlignment="Stretch"/>
+        -->
+        <Border x:Name="VideoView" Grid.Row="0" Background="Gray"/>
+
+        <!-- Drop hint overlay (shown when no media) -->
+        <StackPanel x:Name="DropHint" Grid.Row="0"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Visibility="{x:Bind ViewModel.IsPlaying, Mode=OneWay, Converter={StaticResource BoolToVisInvertedConverter}}">
+            <FontIcon Glyph="&#xE8A5;" FontSize="64" Foreground="#66FFFFFF"/>
+            <TextBlock Text="拖入媒体文件或点击打开" Foreground="#88FFFFFF"
+                       FontSize="16" HorizontalAlignment="Center" Margin="0,12,0,0"/>
+        </StackPanel>
+
+        <!-- Title overlay (shown briefly) -->
+        <TextBlock x:Name="TitleOverlay" Grid.Row="0"
+                   Text="{x:Bind ViewModel.CurrentTitle, Mode=OneWay}"
+                   Foreground="White" FontSize="14"
+                   Margin="16,8" VerticalAlignment="Top" HorizontalAlignment="Left"
+                   TextTrimming="CharacterEllipsis" MaxWidth="600"
+                   Opacity="0.8"/>
+
+        <!-- ═══ Control bar ═══ -->
+        <Border Grid.Row="1" Background="#DD1A1A1A">
+            <StackPanel Padding="8,6,8,8">
+
+                <!-- Progress / seek bar -->
+                <Grid Margin="4,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{x:Bind ViewModel.ElapsedText, Mode=OneWay}"
+                               Foreground="#CCFFFFFF" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <Slider Grid.Column="1"
+                            x:Name="ProgressSlider"
+                            Value="{x:Bind ViewModel.Position, Mode=TwoWay}"
+                            Minimum="0" Maximum="1" StepFrequency="0.001"
+                            PointerPressed="ProgressSlider_PointerPressed"
+                            PointerReleased="ProgressSlider_PointerReleased"
+                            Foreground="{StaticResource AppAccentBrush}"
+                            VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.TotalText, Mode=OneWay}"
+                               Foreground="#CCFFFFFF" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                </Grid>
+
+                <!-- Button row -->
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Left group: volume + open -->
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="4">
+                        <Button Style="{StaticResource ControlButtonStyle}" Click="OpenFile_Click" ToolTipService.ToolTip="打开文件">
+                            <FontIcon Glyph="&#xE8E5;" FontSize="16" Foreground="White"/>
+                        </Button>
+                        <Button Style="{StaticResource ControlButtonStyle}"
+                                Command="{x:Bind ViewModel.ToggleMuteCommand}"
+                                ToolTipService.ToolTip="静音">
+                            <FontIcon Glyph="{x:Bind ViewModel.IsMuted, Mode=OneWay, Converter={StaticResource MuteIconConverter}}"
+                                      FontSize="16" Foreground="White"/>
+                        </Button>
+                        <Slider x:Name="VolumeSlider"
+                                Value="{x:Bind ViewModel.Volume, Mode=TwoWay}"
+                                Minimum="0" Maximum="200" Width="90"
+                                ToolTipService.ToolTip="音量"
+                                Foreground="{StaticResource AppAccentBrush}"
+                                VerticalAlignment="Center"/>
+                        <TextBlock Text="{x:Bind ViewModel.Volume, Mode=OneWay, Converter={StaticResource IntToStringConverter}}"
+                                   Foreground="#AAFFFFFF" FontSize="12" VerticalAlignment="Center" Width="30"/>
+                    </StackPanel>
+
+                    <!-- Center group: playback controls -->
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                        <Button Style="{StaticResource ControlButtonStyle}"
+                                Command="{x:Bind ViewModel.ToggleShuffleCommand}"
+                                ToolTipService.ToolTip="随机播放">
+                            <FontIcon Glyph="&#xE8B1;" FontSize="15"
+                                      Foreground="{x:Bind ViewModel.IsShuffle, Mode=OneWay, Converter={StaticResource ActiveColorConverter}}"/>
+                        </Button>
+                        <Button Style="{StaticResource ControlButtonStyle}"
+                                Command="{x:Bind ViewModel.PreviousCommand}"
+                                ToolTipService.ToolTip="上一曲 (Ctrl+Left)">
+                            <FontIcon Glyph="&#xE892;" FontSize="18" Foreground="White"/>
+                        </Button>
+                        <Button Style="{StaticResource ControlButtonStyle}"
+                                Command="{x:Bind ViewModel.SeekBackwardCommand}"
+                                ToolTipService.ToolTip="后退 10 秒">
+                            <FontIcon Glyph="&#xEB9E;" FontSize="18" Foreground="White"/>
+                        </Button>
+
+                        <!-- Play/Pause main button -->
+                        <Button Command="{x:Bind ViewModel.PlayPauseCommand}"
+                                Width="52" Height="52" CornerRadius="26"
+                                Background="{StaticResource AppAccentBrush}"
+                                Foreground="White" BorderBrush="Transparent"
+                                ToolTipService.ToolTip="播放/暂停 (Space)">
+                            <FontIcon Glyph="{x:Bind ViewModel.IsPlaying, Mode=OneWay, Converter={StaticResource PlayPauseIconConverter}}"
+                                      FontSize="22" Foreground="White"/>
+                        </Button>
+
+                        <Button Style="{StaticResource ControlButtonStyle}"
+                                Command="{x:Bind ViewModel.SeekForwardCommand}"
+                                ToolTipService.ToolTip="前进 10 秒">
+                            <FontIcon Glyph="&#xEB9D;" FontSize="18" Foreground="White"/>
+                        </Button>
+                        <Button Style="{StaticResource ControlButtonStyle}"
+                                Command="{x:Bind ViewModel.NextCommand}"
+                                ToolTipService.ToolTip="下一曲 (Ctrl+Right)">
+                            <FontIcon Glyph="&#xE893;" FontSize="18" Foreground="White"/>
+                        </Button>
+                        <Button Style="{StaticResource ControlButtonStyle}"
+                                Command="{x:Bind ViewModel.StopCommand}"
+                                ToolTipService.ToolTip="停止">
+                            <FontIcon Glyph="&#xE71A;" FontSize="16" Foreground="White"/>
+                        </Button>
+                        <Button Style="{StaticResource ControlButtonStyle}"
+                                Command="{x:Bind ViewModel.ToggleRepeatOneCommand}"
+                                ToolTipService.ToolTip="单曲循环">
+                            <FontIcon Glyph="&#xE8ED;" FontSize="15"
+                                      Foreground="{x:Bind ViewModel.IsRepeatOne, Mode=OneWay, Converter={StaticResource ActiveColorConverter}}"/>
+                        </Button>
+                        <Button Style="{StaticResource ControlButtonStyle}"
+                                Command="{x:Bind ViewModel.ToggleRepeatAllCommand}"
+                                ToolTipService.ToolTip="列表循环">
+                            <FontIcon Glyph="&#xE8EE;" FontSize="15"
+                                      Foreground="{x:Bind ViewModel.IsRepeatAll, Mode=OneWay, Converter={StaticResource ActiveColorConverter}}"/>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- Right group: rate + subtitle + fullscreen + more -->
+                    <StackPanel Grid.Column="2" Orientation="Horizontal"
+                                HorizontalAlignment="Right" Spacing="4" VerticalAlignment="Center">
+                        <!-- Rate selector -->
+                        <ComboBox x:Name="RateCombo" Width="76"
+                                  Background="Transparent" Foreground="White"
+                                  BorderBrush="#44FFFFFF" FontSize="12"
+                                  SelectionChanged="RateCombo_SelectionChanged"
+                                  ToolTipService.ToolTip="播放速度">
+                            <ComboBoxItem Content="0.25x" Tag="0.25"/>
+                            <ComboBoxItem Content="0.5x" Tag="0.5"/>
+                            <ComboBoxItem Content="0.75x" Tag="0.75"/>
+                            <ComboBoxItem Content="1.0x (正常)" Tag="1.0" IsSelected="True"/>
+                            <ComboBoxItem Content="1.25x" Tag="1.25"/>
+                            <ComboBoxItem Content="1.5x" Tag="1.5"/>
+                            <ComboBoxItem Content="2.0x" Tag="2.0"/>
+                            <ComboBoxItem Content="3.0x" Tag="3.0"/>
+                        </ComboBox>
+
+                        <!-- Next frame -->
+                        <Button Style="{StaticResource ControlButtonStyle}"
+                                Command="{x:Bind ViewModel.NextFrameCommand}"
+                                ToolTipService.ToolTip="逐帧播放 (E)">
+                            <FontIcon Glyph="&#xE7C8;" FontSize="14" Foreground="White"/>
+                        </Button>
+
+                        <!-- Audio tracks -->
+                        <Button Style="{StaticResource ControlButtonStyle}"
+                                Click="AudioTrack_Click"
+                                ToolTipService.ToolTip="音轨">
+                            <FontIcon Glyph="&#xE767;" FontSize="16" Foreground="White"/>
+                        </Button>
+
+                        <!-- Subtitle -->
+                        <Button Style="{StaticResource ControlButtonStyle}"
+                                Click="SubtitleTrack_Click"
+                                ToolTipService.ToolTip="字幕">
+                            <FontIcon Glyph="&#xED1E;" FontSize="16" Foreground="White"/>
+                        </Button>
+
+                        <!-- Load subtitle file -->
+                        <Button Style="{StaticResource ControlButtonStyle}"
+                                Click="LoadSubtitle_Click"
+                                ToolTipService.ToolTip="加载字幕文件">
+                            <FontIcon Glyph="&#xE8C8;" FontSize="14" Foreground="White"/>
+                        </Button>
+
+                        <!-- Fullscreen -->
+                        <Button Style="{StaticResource ControlButtonStyle}"
+                                Command="{x:Bind ViewModel.ToggleFullScreenCommand}"
+                                ToolTipService.ToolTip="全屏 (F)">
+                            <FontIcon Glyph="&#xE740;" FontSize="16" Foreground="White"/>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Page>
